@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "lifecycle": "restartOnly",
+  "stateTransfer": false,
+  "kind": "service",
+  "name": "Loom AI Capability Bridge",
+  "publisher": "Loom AI",
+  "categories": [
+    "Workspace"
+  ],
+  "description": "Use approved platform capabilities in an Agent run. Execution and result sharing require separate decisions.",
+  "repository": "https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge",
+  "updateSource": {
+    "repository": "https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge",
+    "repositoryId": 1500538002
+  }
+}
