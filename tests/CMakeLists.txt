@@ -1,0 +1,7 @@
+find_package(PluginRuntime 0.5.0 EXACT CONFIG REQUIRED COMPONENTS Qt)
+add_executable(bridge_tests bridge_tests.cpp)
+target_link_libraries(bridge_tests PRIVATE loom_bridge PluginRuntime::Qt)
+foreach(mode IN ITEMS fields policy consent withdrawal tracked)
+    add_test(NAME bridge.${mode} COMMAND bridge_tests ${mode})
+    set_tests_properties(bridge.${mode} PROPERTIES TIMEOUT 15)
+endforeach()
