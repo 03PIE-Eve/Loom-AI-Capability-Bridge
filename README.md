@@ -4,9 +4,11 @@
 
 ## 启用
 
-1. 在 Loom 2.1.0 安装 LLM、UI、Session、Agent 和 Harness。使用支持工具调用的本机模型，配置会话历史和 Harness 动作目录。
-2. 导入 [Platform 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 的 Permission 和 Capability。受管任务另装 Task。再安装发布目标能力的业务插件。
-3. 安装本仓的 `loom_ai_capability_bridge.pluginpkg`，为工作区实例 `loom.ai.capability.bridge` 设置准入规则。默认不公开任何能力。目录声明、版本、效果、执行模式、权限列表及投影字段都要匹配才会显示预设。
+1. 在 Loom 2.2.0 安装 LLM 1.6.0、UI 和 Session 0.14.0、Agent 0.26.0 和 Harness 0.18.0。使用支持工具调用的本机模型，配置会话历史和 Harness 动作目录。
+2. 导入 [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) 的 Permission 和 Capability。受管任务另装 Task。再安装发布目标能力的业务插件。
+3. 安装本仓 0.2.0 的 `loom_ai_capability_bridge.pluginpkg`，为工作区实例 `loom.ai.capability.bridge` 设置准入规则。默认不公开任何能力。目录声明、版本、效果、执行模式、权限列表及投影字段都要匹配才会显示预设。
+
+以上原生包统一使用契约 9，更新后须重启工作台。仍使用 Loom 2.1.0 时请保留契约 8 的整套插件和桥 0.1.0。
 
 下面是[联装测试](tests/installed)的两个示例。统计和导出由 [Platform 文档样例](https://github.com/03PIE-Eve/Loom-Platform/tree/main/tests/native)提供，正式桥包不含这些业务。测试导出前将目录改为本机已存在的专用目录。仅验证统计时可去掉第二项。
 
@@ -39,14 +41,14 @@
 
 ## 构建与验证
 
-使用 Windows x64、匹配 [Workbench SDK 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) 的 MSVC、Qt 5.15.2、CMake 和 Ninja。将下列环境变量指向各自的安装前缀。
+使用 Windows x64、匹配 [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 的 MSVC、Qt 5.15.2、CMake 和 Ninja。将下列环境变量指向各自的安装前缀。
 
 | 变量 | 内容 |
 | --- | --- |
-| `PLUGIN_RUNTIME_WORKBENCH_SDK` | Workbench SDK 2.1.0，契约 8 |
+| `PLUGIN_RUNTIME_WORKBENCH_SDK` | Workbench SDK 2.2.0，契约 9，PluginRuntime 1.0.0 |
 | `PLUGIN_RUNTIME_QT5152_ROOT` | Qt 5.15.2 MSVC x64 |
-| `LOOM_AI_CONTRACTS` | [AI Contracts 3.1.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/releases/tag/v3.1.0) |
-| `LOOM_PLATFORM_CONTRACTS` | [Platform Contracts 1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) |
+| `LOOM_AI_CONTRACTS` | [AI Contracts 3.2.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/releases/tag/v3.2.0) |
+| `LOOM_PLATFORM_CONTRACTS` | [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) |
 
 ~~~powershell
 cmake --preset msvc-release

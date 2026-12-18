@@ -85,11 +85,14 @@ void scenario(QString name)
     auto platform = kernel.registerPlugin("test.platform", [services](pr::Context context) {
         context.provide<p::Capabilities>(p::capabilityKey, services).value();
         context.provide<p::Consent>(p::consentKey, services).value();
+        return pr::completedTask();
+    }, {}, {pr::ServiceOutput::of<p::Capabilities>(p::capabilityKey),
+            pr::ServiceOutput::of<p::Consent>(p::consentKey)}).value();
+    kernel.mount(platform).value();
+    auto tasks = kernel.registerPlugin("test.tasks", [services](pr::Context context) {
         context.provide<p::Tasks>(p::taskKey, services).value();
         return pr::completedTask();
-    }, {}, {pr::ServiceOutput::of<p::Capabilities>(p::capabilityKey), pr::ServiceOutput::of<p::Consent>(p::consentKey),
-            pr::ServiceOutput::of<p::Tasks>(p::taskKey)}).value();
-    kernel.mount(platform).value();
+    }, {}, {pr::ServiceOutput::of<p::Tasks>(p::taskKey)}).value();
     int shares = 0;
     auto bridge = kernel.registerPlugin("test.bridge", [&](pr::Context context) {
         return activate(context, [&](const QString& capability, const QString& text, Cancelled stop, Decision reply) {
@@ -103,10 +106,21 @@ void scenario(QString name)
     waitFor([&] { return lookup().hasValue(); });
     auto port = lookup().value();
     QVector<PlatformOffer> candidates;
-    waitFor([&] {
+    const auto visible = [&] {
         port.withService([&](PlatformToolsPort& source) { candidates = source.offers(); }).value();
         return !candidates.isEmpty();
-    });
+    };
+    // 目录和桥都在线，只有受管能力须等待 Task。重挂后仍通过原桥引用审批并验证取消。
+    if (tracked) {
+        check(!visible(), "tracked offer without tasks");
+        auto first = kernel.mount(tasks).value();
+        waitFor(visible);
+        auto stop = first.stop();
+        waitFor([&] { return stop.isReady(); });
+        check(stop.tryResult()->value().quiescent && !visible(), "retired tasks still visible");
+        kernel.mount(tasks).value();
+    }
+    waitFor(visible);
     const auto offer = candidates.front();
     PlatformAction action{{"run", "wire", offer.tool.name, R"({"id":"test"})"}, "act", offer.tool.generation};
     QByteArray expected;
