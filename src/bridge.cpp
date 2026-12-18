@@ -2,6 +2,7 @@
  * @brief 在审批、派发及完成时核对同一目录修订，异步租约持续到业务与分享真正结束。
  */
 #include "bridge.hpp"
+#include <plugin_runtime/composition.hpp>
 #include <QTimer>
 #include <QUuid>
 
@@ -229,12 +230,10 @@ Task activate(pr::Context root, Review review)
     auto consent = root.consume<p::Consent>(p::consentKey);
     if (!consent.hasValue()) return pr::failedTask(consent.error());
     auto binding = std::make_shared<Binding>(Binding{root, directory.value(), consent.value(), *rules, std::move(review)});
-    auto child = root.inject(pr::Runtime([binding](pr::Context ctx) {
-        auto tasks = ctx.consume<p::Tasks>(p::taskKey);
-        if (!tasks.hasValue()) return pr::failedTask(tasks.error());
-        binding->tracking = Tracking{ctx, tasks.value()};
+    auto child = pr::whenServices(root, [binding](pr::Context ctx, pr::ServiceRef<p::Tasks> tasks) {
+        binding->tracking = Tracking{std::move(ctx), std::move(tasks)};
         return pr::completedTask();
-    }, {pr::ServiceRequirement::of<p::Tasks>(p::taskKey)}));
+    }, pr::ServiceInput<p::Tasks>{p::taskKey});
     if (!child.hasValue()) return pr::failedTask(child.error());
     auto published = root.provide<PlatformToolsPort>({platformToolsKey}, std::make_shared<Bridge>(std::move(binding)));
     return published.hasValue() ? pr::completedTask() : pr::failedTask(published.error());
