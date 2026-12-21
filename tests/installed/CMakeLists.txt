@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.22)
 project(LoomPlatformToolAcceptance LANGUAGES CXX)
 if(MSVC AND PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX)
     set(CMAKE_CL_SHOWINCLUDES_PREFIX "${PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX}")
@@ -41,7 +41,11 @@ function(installed_test mode)
     add_test(NAME platform.${mode} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/wire.py"
         "$<TARGET_FILE:platform_installed>" "${runtime}" "${packages}" "${helpers}/start" "${mode}"
         "${LOOM_AI_TEST_LIVE_VLLM}" "${LOOM_AI_TEST_PORT}")
-    set_tests_properties(platform.${mode} PROPERTIES TIMEOUT 240)
+    set_tests_properties(platform.${mode} PROPERTIES
+        TIMEOUT 240
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt5::Core>;PATH=path_list_prepend:${runtime}")
 endfunction()
 foreach(mode IN ITEMS allow denied withhold invalid unlisted cancelled reissued detached
         export export-cancel export-late services crash-dispatched crash-committed crash-receipt)

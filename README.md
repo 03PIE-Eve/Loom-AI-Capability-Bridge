@@ -41,7 +41,7 @@
 
 ## 构建与验证
 
-使用 Windows x64、匹配 [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 的 MSVC、Qt 5.15.2、CMake 和 Ninja。将下列环境变量指向各自的安装前缀。
+使用 Windows x64、匹配 [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 的 MSVC、Qt 5.15.2、CMake 3.22 或更高版本和 Ninja。将下列环境变量指向各自的安装前缀。
 
 | 变量 | 内容 |
 | --- | --- |
