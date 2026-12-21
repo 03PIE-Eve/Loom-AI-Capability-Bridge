@@ -67,9 +67,10 @@ void Scenario::services()
         verify(!host_.published<RunToolsPort>(runToolsKey) &&
                !previous.withService([](RunToolsPort&) {}).hasValue(), "old AI tool service survived withdrawal");
         if (QString(service) == "bridge") {
-            send("Reply with DIRECT only.", false);
+            send("仅回复数字 42。", false);
             finish();
-            verify(state_.turns.last().answer == "DIRECT" && gate().started == 1, "direct fallback failed");
+            verify(state_.turns.last().answer == "42", "missing direct answer after bridge withdrawal");
+            verify(gate().started == 1, "direct fallback dispatched a platform task");
         }
         toggle(service, true);
         checkPreset(true);

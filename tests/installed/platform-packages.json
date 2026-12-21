@@ -1,0 +1,57 @@
+[
+  {
+    "archive": "loom_ai_capability_bridge.pluginpkg",
+    "moduleId": "org.loom.ai.capability.bridge",
+    "version": "0.2.0",
+    "builtWith": "2.2.0",
+    "repository": "03PIE-Eve/Loom-AI-Capability-Bridge",
+    "repositoryId": 1500538002,
+    "tag": "v0.2.0",
+    "sha256": "f6e08e2fd4718fe674bff9f1440df1258df1046e7f46037ab7a633e9132a99aa"
+  },
+  {
+    "archive": "loom_platform_capability.pluginpkg",
+    "moduleId": "org.loom.platform.capability",
+    "version": "0.2.0",
+    "builtWith": "2.2.0",
+    "repository": "03PIE-Eve/Loom-Platform",
+    "tag": "v0.2.1",
+    "sha256": "25b4bc9c3f1dffda139e15b4cbc3d5d9b1acb6181e83a18ae6ba84c9db74ea4d"
+  },
+  {
+    "archive": "loom_platform_permission.pluginpkg",
+    "moduleId": "org.loom.platform.permission",
+    "version": "0.2.0",
+    "builtWith": "2.2.0",
+    "repository": "03PIE-Eve/Loom-Platform",
+    "tag": "v0.2.1",
+    "sha256": "146145d18fbd459ea6980da9f8ed665229ab471d730fa66d684a22936f87d184"
+  },
+  {
+    "archive": "loom_platform_task.pluginpkg",
+    "moduleId": "org.loom.platform.task",
+    "version": "0.2.0",
+    "builtWith": "2.2.0",
+    "repository": "03PIE-Eve/Loom-Platform",
+    "tag": "v0.2.1",
+    "sha256": "33a2e81b537bdfe39b3732659c6669e80359726d1a19b6a69db7d8398d9428fe"
+  },
+  {
+    "archive": "loom_platform_storage.pluginpkg",
+    "moduleId": "org.loom.platform.storage",
+    "version": "0.2.0",
+    "builtWith": "2.2.0",
+    "repository": "03PIE-Eve/Loom-Platform",
+    "tag": "v0.2.1",
+    "sha256": "71df0c7bc9c78339655a43e822259b09a34b8dd0ad21acd8927b9a2e838d89fa"
+  },
+  {
+    "archive": "loom_platform_observability.pluginpkg",
+    "moduleId": "org.loom.platform.observability",
+    "version": "0.2.1",
+    "builtWith": "2.2.0",
+    "repository": "03PIE-Eve/Loom-Platform",
+    "tag": "v0.2.1",
+    "sha256": "cae37df5a24159cc2d763c78a871ecafb5207f67f2e98f8471cd3cd019222446"
+  }
+]

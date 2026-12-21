@@ -59,6 +59,7 @@ private:
     void prepareExport();
     void ordinary(const pr::ServiceKey& key, QString label, bool unplug);
     void exportDraft();
+    bool serviceCycle() const { return mode_ == "services" || mode_ == "services-live"; }
     void services();
     void recovered();
     void checkTrace(quint64 operation, p::Stage terminal, const QString& subject);
