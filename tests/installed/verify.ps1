@@ -12,6 +12,8 @@ LLM 安装测试准备的输入目录，含 host、packages 和 purge/runtime。
 提供安装宿主和请求核验器的 Loom-AI-LLM 检出。
 .PARAMETER Model
 支持工具调用的本机模型。省略时仅运行受控回环。
+.PARAMETER RestartPackages
+仅供离线测试的六个递增包目录。省略时跳过这组可选测试。
 .PARAMETER Port
 本机 vLLM 的端口。
 #>
@@ -22,6 +24,7 @@ param(
     [Parameter(Mandatory)][string]$Platform,
     [Parameter(Mandatory)][string]$LLM,
     [string]$Model,
+    [string]$RestartPackages,
     [ValidateRange(1, 65535)][int]$Port = 8000
 )
 $ErrorActionPreference = 'Stop'
@@ -52,6 +55,9 @@ $samples | Sort-Object Name | ForEach-Object {
 } | Set-Content -LiteralPath "$work/samples.txt" -Encoding utf8
 
 $build = "$work/installed"
+if ($RestartPackages) {
+    $options += "-DLOOM_AI_TEST_RESTART_PACKAGES:PATH=$((Resolve-Path -LiteralPath $RestartPackages).Path)"
+}
 cmake -S $PSScriptRoot -B $build @options "-DLLM_SOURCE:PATH=$((Resolve-Path -LiteralPath $LLM).Path)" `
     "-DLOOM_AI_TEST_MODULE_BUILD:PATH=$work/host" "-DLOOM_AI_TEST_RUNTIME:PATH=$work/purge/runtime" `
     "-DLOOM_AI_TEST_PACKAGES:PATH=$work/packages" "-DLOOM_AI_TEST_LIVE_VLLM=$Model" "-DLOOM_AI_TEST_PORT=$Port"
@@ -59,6 +65,9 @@ cmake --build $build --target platform_installed --parallel 3
 $cases = 'allow','denied','withhold','invalid','unlisted','cancelled','reissued','detached',
          'export','export-cancel','export-late','services','crash-dispatched','crash-committed','crash-receipt'
 if ($Model) { $cases += 'live','export-live','services-live' }
+if ($RestartPackages) {
+    $cases += 'restart-ui','restart-capability_bridge','restart-harness','restart-session','restart-llm','restart-agent'
+}
 $expected = $cases | ForEach-Object { "platform.$_" }
 $registered = ctest --test-dir $build -N -R '^platform\.' | Tee-Object -FilePath "$work/registered.txt"
 $names = @($registered | ForEach-Object { if ($_ -match 'Test +#\d+: (platform\.\S+)') { $Matches[1] } })
