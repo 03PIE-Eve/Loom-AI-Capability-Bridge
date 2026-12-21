@@ -73,4 +73,10 @@ cmake --build --preset msvc-release --target loom_ai_capability_bridge_package
 
 目录备有三角色、九个 AI 包和五个正式平台服务，脚本只编译五个文档样例。统计工作区不安装 Task 和附件插件，导出场景另装 Task 和观测，菜单及脚本再装 Storage。桥、Agent 和 Harness 都从正式包安装。
 
+## 六个需重启包的逐包验证
+
+使用相同的宿主与正式输入。另建一个独立的目录，放入 UI、Capability Bridge、Harness、Session、LLM、Agent 各自从契约 9 源码生成的递增测试包，文件名与正式包相同。例如将 LLM 仓的 [next_patch.cmake](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/a55e2ed077e56eb75012886e2fa728efcae9438e/tests/integration/start/next_patch.cmake) 绝对路径传给每个仓独立构建的 `-DCMAKE_PROJECT_INCLUDE`，指定 `msvc-release` 预设与新的 `-B` 目录，构建对应的 `loom_ai_*_package` 目标。不得上传这些隔离包或覆盖原始输入。
+
+执行上方脚本时追加 `-RestartPackages <递增包目录>`。组合为 15 项受控回环和 6 项逐包重启。另指定真实模型时共 24 项。每个新场景使用单独的临时工作区。先让六个插件和权限、能力服务实际启用，再审阅一个包，核对配套复用、旧审阅拒绝、已安装摘要与当前运行代次。另一个进程重开后只允许目标包切换到新版本，六个包均须只有一个实例且无待重启标识。这一组不发送模型请求。
+
 [设计与撤销规则](docs/decision.md) · [Loom 组合验收](https://github.com/03PIE-Eve/Loom/blob/main/docs/ai-acceptance.md) · [第三方声明](NOTICE.txt)

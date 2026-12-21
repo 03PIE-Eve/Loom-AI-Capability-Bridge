@@ -37,22 +37,37 @@ target_include_directories(platform_installed PRIVATE "${helpers}" "${LOOM_SOURC
 target_link_libraries(platform_installed PRIVATE loom_installed_test_host Loom::Contracts)
 target_compile_definitions(platform_installed PRIVATE LOOM_AI_TEST_PORT=${LOOM_AI_TEST_PORT})
 
-function(installed_test mode)
-    add_test(NAME platform.${mode} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/wire.py"
-        "$<TARGET_FILE:platform_installed>" "${runtime}" "${packages}" "${helpers}/start" "${mode}"
-        "${LOOM_AI_TEST_LIVE_VLLM}" "${LOOM_AI_TEST_PORT}")
+function(installed_environment mode)
     set_tests_properties(platform.${mode} PROPERTIES
         TIMEOUT 240
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
         ENVIRONMENT_MODIFICATION
             "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt5::Core>;PATH=path_list_prepend:${runtime}")
 endfunction()
+function(wire_test mode)
+    add_test(NAME platform.${mode} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/wire.py"
+        "$<TARGET_FILE:platform_installed>" "${runtime}" "${packages}" "${helpers}/start" "${mode}"
+        "${LOOM_AI_TEST_LIVE_VLLM}" "${LOOM_AI_TEST_PORT}")
+    installed_environment(${mode})
+endfunction()
 foreach(mode IN ITEMS allow denied withhold invalid unlisted cancelled reissued detached
         export export-cancel export-late services crash-dispatched crash-committed crash-receipt)
-    installed_test(${mode})
+    wire_test(${mode})
 endforeach()
 if(LOOM_AI_TEST_LIVE_VLLM)
-    installed_test(live)
-    installed_test(export-live)
-    installed_test(services-live)
+    wire_test(live)
+    wire_test(export-live)
+    wire_test(services-live)
+endif()
+
+set(LOOM_AI_TEST_RESTART_PACKAGES "" CACHE PATH "Isolated successors for restart-only consumers")
+if(LOOM_AI_TEST_RESTART_PACKAGES)
+    foreach(key IN ITEMS ui capability_bridge harness session llm agent)
+        if(NOT EXISTS "${LOOM_AI_TEST_RESTART_PACKAGES}/loom_ai_${key}.pluginpkg")
+            message(FATAL_ERROR "Missing restart fixture: ${key}")
+        endif()
+        add_test(NAME platform.restart-${key} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/restart.py"
+            "$<TARGET_FILE:platform_installed>" "${runtime}" "${packages}" "${LOOM_AI_TEST_RESTART_PACKAGES}" "${key}")
+        installed_environment(restart-${key})
+    endforeach()
 endif()
