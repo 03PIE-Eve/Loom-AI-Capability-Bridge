@@ -37,7 +37,7 @@ void Scenario::prepareExport()
     install("loom_platform_task", "org.loom.platform.task");
     install("loom_platform_observability", "org.loom.platform.observability");
     install("sample_export", "org.loom.test.export");
-    if (mode_ == "export" || mode_ == "services") {
+    if (mode_ == "export" || serviceCycle()) {
         install("loom_platform_storage", "org.loom.platform.storage");
         install("sample_menu", "org.loom.test.menu");
         install("sample_script", "org.loom.test.script");
@@ -132,9 +132,26 @@ void Scenario::exportDraft()
     verify(gate().started == before.started, "export before confirmation");
     review("org.loom.ai.capability.bridge/loom.ai.capability.bridge", file);
     wait([&] {
-        auto* label = visible<QLabel>("LoomAiTurnStatus");
-        return label && label->text().contains("50%") && gate().started == before.started + 1;
+        const auto started = gate().started;
+        verify(started <= before.started + 1, "duplicate export dispatch");
+        return started == before.started + 1;
+    }, "approved export was not dispatched");
+    wait([&] {
+        if (state_.turns.isEmpty()) return false;
+        for (const auto& event : state_.turns.last().events)
+            if (event.kind == "progress" && event.text.contains("50%")) return true;
+        return false;
+    }, "Session did not receive 50% progress");
+    wait([&] {
+        auto* page = host_.chat();
+        if (!page) return false;
+        for (const auto* label : page->findChildren<QLabel*>("LoomAiTurnStatus"))
+            if (label->isVisible() && label->text().contains("50%")) return true;
+        return false;
     }, "50% was not displayed by the start drawer");
+    verify(gate().started == before.started + 1, "duplicate export at 50%");
+    std::cout << "progress run=" << state_.turns.last().runId.toStdString()
+              << " started=1 session=50% drawer=50%\n";
     const bool live = mode_ == "export-live";
     const auto inFlight = live ? PlatformReceipt{} : receipt();
     if (!live) verify(inFlight.state == PlatformState::Dispatching && inFlight.operation, "missing dispatch receipt");

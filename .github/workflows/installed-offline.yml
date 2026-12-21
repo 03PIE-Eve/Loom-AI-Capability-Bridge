@@ -1,0 +1,109 @@
+name: Installed platform tools without inference
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/installed/**'
+      - '.github/workflows/installed-offline.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installed:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 03PIE-Eve/Loom
+          ref: 3c7d30b4e19f0c2378ae169b1646095c59d06e2c20f414a0053aa7139afcc47f
+          path: loom
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 03PIE-Eve/Loom-AI-Contracts
+          ref: ce8a42339c207ce50dd71b094a4ee75a39239921
+          path: contracts
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 03PIE-Eve/Loom-AI-LLM
+          ref: a55e2ed077e56eb75012886e2fa728efcae9438e
+          path: llm
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 03PIE-Eve/Loom-Platform
+          ref: 3728b4633ae41d1e21f6a61602fc2e0c7f332866
+          path: platform
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 03PIE-Eve/Loom-Platform-Contracts
+          ref: 65e25a36aeb5c1dd747aa2750e38ec38f69a4a16
+          path: platform-contracts
+          persist-credentials: false
+      - name: Check published roles, AI packages and platform services
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -I -B llm/tests/integration/installed_inputs.py "$env:RUNNER_TEMP/offline" `
+            --additional tests/installed/platform-packages.json
+      - name: Install the release toolchain and stage the three Workbench roles
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $work = "$env:RUNNER_TEMP/offline"
+          $sdk = "$env:RUNNER_TEMP/sdk"
+          Invoke-WebRequest 'https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.8/Workbench-SDK-2.2.8-windows-x64.zip' -OutFile sdk.zip
+          if ((Get-FileHash sdk.zip).Hash -ine '00c5b8ee5ade81ae495ad42e70cf98dfb32547324bab1571eed00e6eb542d9fe') {
+            throw 'SDK digest mismatch'
+          }
+          Expand-Archive sdk.zip $sdk
+          $now = [DateTime]::UtcNow
+          Get-ChildItem $sdk -File -Recurse | Where-Object LastWriteTimeUtc -gt $now | ForEach-Object { $_.LastWriteTimeUtc = $now }
+          Copy-Item "$sdk/bin" "$work/purge/runtime" -Recurse
+          cmake "-DBUNDLE_INPUT:PATH=$work/defaults" "-DBUNDLE_LOCK:FILEPATH=$work/bundle-lock.json" "-DBUNDLE_DESTINATION:PATH=$work/purge/runtime" -DBUNDLE_WORKBENCH_CONTRACT=9 -P loom/cmake/StageDefaultPlugins.cmake
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --outputdir "$env:RUNNER_TEMP/qt"
+          & "$sdk/share/PluginRuntime/workbench/tools/install-release-msvc.ps1" -Destination "$env:RUNNER_TEMP/vs"
+          "PLUGIN_RUNTIME_WORKBENCH_SDK=$sdk" >> $env:GITHUB_ENV
+          "PLUGIN_RUNTIME_QT5152_ROOT=$env:RUNNER_TEMP/qt/5.15.2/msvc2019_64" >> $env:GITHUB_ENV
+      - name: Build pinned consumers and check all platform cases without a model
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $work = "$env:RUNNER_TEMP/offline"
+          $vs = "$env:RUNNER_TEMP/vs"
+          $sdk = $env:PLUGIN_RUNTIME_WORKBENCH_SDK
+          $qt = $env:PLUGIN_RUNTIME_QT5152_ROOT
+          $toolset = (Get-Content "$sdk/sdk-build.json" -Raw | ConvertFrom-Json).vcToolsVersion
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments "-vcvars_ver=$toolset"
+          if ($env:VCToolsVersion -ne $toolset) { throw 'MSVC version mismatch' }
+          $env:LOOM_AI_CONTRACTS = "$work/ai"
+          cmake -S contracts -B "$work/contracts" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk;$qt"
+          cmake --install "$work/contracts" --prefix "$env:LOOM_AI_CONTRACTS"
+          python -I -B llm/tests/integration/prepare_host.py --loom loom --build "$work/host" --sdk "$sdk" --archive sdk.zip
+          $env:LOOM_PLATFORM_CONTRACTS = "$work/platform-contracts"
+          cmake -S platform-contracts -B "$work/platform-build" -G Ninja -DBUILD_TESTING=OFF
+          cmake --install "$work/platform-build" --prefix "$env:LOOM_PLATFORM_CONTRACTS"
+          ./tests/installed/verify.ps1 -Loom ./loom -Platform ./platform -LLM ./llm -Work $work
+      - if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: platform-installed-results
+          path: |
+            ${{ runner.temp }}/offline/inputs.json
+            ${{ runner.temp }}/offline/bundle-lock.json
+            ${{ runner.temp }}/offline/host/installed-host.json
+            ${{ runner.temp }}/offline/samples.txt
+            ${{ runner.temp }}/offline/registered.txt
+            ${{ runner.temp }}/offline/installed.xml
+          if-no-files-found: error

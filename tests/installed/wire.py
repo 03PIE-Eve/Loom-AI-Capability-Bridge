@@ -19,7 +19,7 @@ CHAT = "/v1/chat/completions"
 LIVE = mode.endswith("live")
 EXPORT = mode.startswith(("export", "crash"))
 INTERRUPT = {"crash-dispatched": 81, "crash-committed": 82, "crash-receipt": 83}
-DIRECT = mode == "services"
+DIRECT = mode in ("services", "services-live")
 REISSUED = mode == "reissued"
 EXPORT_PROMPT = "Call the only provided function now with the JSON arguments {\"path\":\"report.txt\"} to export the current document. " \
                 "When the result confirms completion reply only OK."
@@ -29,7 +29,7 @@ ARGS = {"path": "report.txt"} if EXPORT else {}
 MODEL = live_model if LIVE else "platform-fixture"
 STATS = "Call the document.stats tool with {} once to count the words in the open document. " \
         "After you get the result, answer with the number only."
-PROMPT = "Reply with DIRECT only." if DIRECT else EXPORT_PROMPT if EXPORT else STATS
+PROMPT = "仅回复数字 42。" if DIRECT else EXPORT_PROMPT if EXPORT else STATS
 
 
 def compact(value):
@@ -87,7 +87,7 @@ def response(proof, path, body):
     elif path == "/tokenize":
         data = compact({"count": 61, "max_model_len": 8192}).encode()
     elif DIRECT:
-        data = stream({"content": "DIRECT"})
+        data = stream({"content": "42"})
     elif choosing:
         arguments = '{"extra":1}' if mode == "invalid" else compact(ARGS)
         call = {"index": 0, "id": "wire-1", "type": "function", "function": {
@@ -95,6 +95,13 @@ def response(proof, path, body):
         data = stream({"tool_calls": [call]})
     else:
         data = stream({"content": "OK" if EXPORT else "5"})
+    if path == CHAT:
+        # 取每轮流的最终用量，冷重开后或落盘后与历史逐项核对。
+        frames = (json.loads(line[5:]) for line in data.splitlines()
+                  if line.startswith(b"data:") and line[5:].strip() != b"[DONE]")
+        usage = [frame["usage"] for frame in frames if frame.get("usage")]
+        assert len(usage) == 1, "expected one usage frame per request"
+        proof.usage.append(tuple(usage[0][key] for key in ("prompt_tokens", "completion_tokens", "total_tokens")))
     if path == CHAT and choosing and not DIRECT:
         proof.assistant = assistant(data.splitlines())
         calls = proof.assistant["tool_calls"]
@@ -132,6 +139,16 @@ def verify_history(proof):
         assert len(rows) == (2 if REISSUED else 1), rows
         assert all(preset == ("" if DIRECT else "platform") and status != "running" for _, preset, status in rows), rows
         assert not db.execute("SELECT id FROM materials").fetchall()
+        if DIRECT or mode in ("allow", "live", "export", "export-live"):
+            actual = db.execute("""
+                SELECT calls, reported, input_tokens, output_tokens, total_tokens
+                FROM run_usage WHERE run=?
+            """, (rows[0][0],)).fetchall()
+            expected = tuple(map(sum, zip(*proof.usage)))
+            assert len(proof.usage) == proof.requests and actual == [(proof.requests, proof.requests, *expected)], actual
+            print("run", rows[0][0], "calls", proof.requests, "tokens", proof.usage, "persisted", expected)
+            if DIRECT:
+                assert db.execute("SELECT text FROM runs").fetchall() == [("42",)]
     records = list((proof.root / "actions").glob("*.json"))
     if DIRECT:
         assert not records and rows[0][2] == "completed"
@@ -170,7 +187,8 @@ def verify_history(proof):
         assert item["status"] != "completed" and not item["resultSha256"] and item["errorCode"]
         if item["status"] == "withheld":
             assert item["effect"] == "completed" and item["errorCode"] == "disclosure_withheld"
-    print("receipt", item["status"], "revision", item["revision"], "operation", item["operation"], "history", rows)
+    print("receipt", item["status"], "revision", item["revision"], "operation", item["operation"],
+          "action", item["action"], "call", item["wireCallId"], "effect", item["effect"], "history", rows)
 
 
 def run():
@@ -179,7 +197,7 @@ def run():
     with tempfile.TemporaryDirectory(prefix="loom-platform-") as trial:
         root = Path(trial).resolve(strict=True)
         (root / ".isolated").touch()
-        proof = SimpleNamespace(root=root, measured=None, requests=0, meters=0)
+        proof = SimpleNamespace(root=root, measured=None, requests=0, meters=0, usage=[])
         env = dict(os.environ, TMP=str(root.parent), TEMP=str(root.parent))
         with audit(upstream, proof, None, Handler) as port:
             def launch(stage):
@@ -193,7 +211,7 @@ def run():
                 launch("reopen")
                 assert calls == (proof.requests, proof.meters), "replayed a model call after interruption"
         count = 3 if REISSUED else 2 if mode in ("live", "allow", "export", "export-live") else 1
-        assert proof.requests == count and (DIRECT or proof.meters == count), (proof.requests, proof.meters)
+        assert proof.requests == count and proof.meters == (0 if DIRECT else count), (proof.requests, proof.meters)
         verify_history(proof)
         print("model", MODEL, "inference", proof.requests, "measurements", proof.meters)
 

@@ -1,10 +1,10 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.22)
 project(LoomPlatformToolAcceptance LANGUAGES CXX)
 if(MSVC AND PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX)
     set(CMAKE_CL_SHOWINCLUDES_PREFIX "${PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX}")
 endif()
 include(CTest)
-find_package(WorkbenchHost 2.2.0 EXACT CONFIG REQUIRED)
+find_package(WorkbenchHost 2.2.8 EXACT CONFIG REQUIRED)
 find_package(PluginRuntime 1.0.0 EXACT CONFIG REQUIRED COMPONENTS Ui)
 find_package(LoomAiContracts 3.2.0 EXACT CONFIG REQUIRED)
 find_package(LoomPlatformContracts 1.2.0 EXACT CONFIG REQUIRED)
@@ -27,7 +27,8 @@ foreach(pkg IN ITEMS loom_ai_llm loom_ai_ui loom_ai_session loom_ai_agent loom_a
         message(FATAL_ERROR "Missing installed fixture ${pkg}")
     endif()
 endforeach()
-set(LOOM_AI_TEST_RUNTIME "")
+# 复用运行目录校验，仅抑制本仓不执行的开始页用例。
+set(LOOM_AI_TEST_PACKAGES "")
 add_subdirectory("${helpers}/start" host EXCLUDE_FROM_ALL)
 add_executable(platform_installed main.cpp scenario.cpp export.cpp services.cpp
     "${helpers}/installed_host.cpp" "${helpers}/start/p2_cases.cpp")
@@ -40,7 +41,11 @@ function(installed_test mode)
     add_test(NAME platform.${mode} COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/wire.py"
         "$<TARGET_FILE:platform_installed>" "${runtime}" "${packages}" "${helpers}/start" "${mode}"
         "${LOOM_AI_TEST_LIVE_VLLM}" "${LOOM_AI_TEST_PORT}")
-    set_tests_properties(platform.${mode} PROPERTIES TIMEOUT 240)
+    set_tests_properties(platform.${mode} PROPERTIES
+        TIMEOUT 240
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        ENVIRONMENT_MODIFICATION
+            "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt5::Core>;PATH=path_list_prepend:${runtime}")
 endfunction()
 foreach(mode IN ITEMS allow denied withhold invalid unlisted cancelled reissued detached
         export export-cancel export-late services crash-dispatched crash-committed crash-receipt)
@@ -49,4 +54,5 @@ endforeach()
 if(LOOM_AI_TEST_LIVE_VLLM)
     installed_test(live)
     installed_test(export-live)
+    installed_test(services-live)
 endif()

@@ -80,8 +80,7 @@ void Scenario::setup()
     host_.configureEntry("loom.ai.harness", {{"journalDir", profile_.filePath("actions")}});
     observe();
     checkPreset(false);
-    click("LoomAiModel");
-    until([] { return visible<QLineEdit>("LoomAiModelId") != nullptr; }, "model settings not open");
+    openInstalledModelSettings();
     visible<QLineEdit>("LoomAiEndpoint")->setText(endpoint_);
     visible<QLineEdit>("LoomAiModelId")->setText(model_);
     click("LoomAiSaveModel");
@@ -92,7 +91,7 @@ void Scenario::setup()
     }));
     install("loom_platform_permission", "org.loom.platform.permission");
     install("loom_platform_capability", "org.loom.platform.capability");
-    if (mode_.startsWith("export") || mode_.startsWith("crash") || mode_ == "services")
+    if (mode_.startsWith("export") || mode_.startsWith("crash") || serviceCycle())
         return prepareExport();
     install("sample_stats", statsModule);
     checkPreset(false);
@@ -253,7 +252,7 @@ void Scenario::run()
         recovered();
     } else {
         setup();
-        if (mode_ == "services") services();
+        if (serviceCycle()) services();
         else if (mode_.startsWith("export") || mode_.startsWith("crash")) exportDraft();
         else stats();
         checkDocument();

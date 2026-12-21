@@ -4,11 +4,11 @@
 
 ## 启用
 
-1. 在 Loom 2.2.0 安装 LLM 1.6.0、UI 和 Session 0.14.0、Agent 0.26.0 和 Harness 0.18.0。使用支持工具调用的本机模型，配置会话历史和 Harness 动作目录。
+1. 在 Loom 2.2.8 安装 LLM 1.6.0、UI 0.14.3、Session 0.14.0、Agent 0.26.0 和 Harness 0.18.0。使用支持工具调用的本机模型，配置会话历史和 Harness 动作目录。
 2. 导入 [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) 的 Permission 和 Capability。受管任务另装 Task。再安装发布目标能力的业务插件。
 3. 安装本仓 0.2.0 的 `loom_ai_capability_bridge.pluginpkg`，为工作区实例 `loom.ai.capability.bridge` 设置准入规则。默认不公开任何能力。目录声明、版本、效果、执行模式、权限列表及投影字段都要匹配才会显示预设。
 
-以上原生包统一使用契约 9，更新后须重启工作台。仍使用 Loom 2.1.0 时请保留契约 8 的整套插件和桥 0.1.0。
+能力桥 0.2.0 及其配套使用契约 9。更换已加载的桥 DLL 需要重启工作台。
 
 下面是[联装测试](tests/installed)的两个示例。统计和导出由 [Platform 文档样例](https://github.com/03PIE-Eve/Loom-Platform/tree/main/tests/native)提供，正式桥包不含这些业务。测试导出前将目录改为本机已存在的专用目录。仅验证统计时可去掉第二项。
 
@@ -41,13 +41,13 @@
 
 ## 构建与验证
 
-使用 Windows x64、匹配 [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 的 MSVC、Qt 5.15.2、CMake 和 Ninja。将下列环境变量指向各自的安装前缀。
+使用 Windows x64、匹配 [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 的 MSVC、Qt 5.15.2、CMake 3.22 或更高版本和 Ninja。将下列环境变量指向各自的安装前缀。
 
 | 变量 | 内容 |
 | --- | --- |
-| `PLUGIN_RUNTIME_WORKBENCH_SDK` | Workbench SDK 2.2.0，契约 9，PluginRuntime 1.0.0 |
+| `PLUGIN_RUNTIME_WORKBENCH_SDK` | Workbench SDK 2.2.8，契约 9，PluginRuntime 1.0.0 |
 | `PLUGIN_RUNTIME_QT5152_ROOT` | Qt 5.15.2 MSVC x64 |
-| `LOOM_AI_CONTRACTS` | [AI Contracts 3.2.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/releases/tag/v3.2.0) |
+| `LOOM_AI_CONTRACTS` | [AI Contracts 3.2.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/tree/ce8a42339c207ce50dd71b094a4ee75a39239921) |
 | `LOOM_PLATFORM_CONTRACTS` | [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) |
 
 ~~~powershell
@@ -59,6 +59,18 @@ cmake --build --preset msvc-release --target loom_ai_capability_bridge_package
 
 配置时校验 nlohmann/json 3.12.0 的固定 SHA-256。离线构建可传 `-DLOOM_JSON_HEADER=D:/deps/json.hpp` 指定相同的官方单头文件。协议测试覆盖字段精度、准入、分次确认、授权撤回和受管任务。
 
-[联装入口](tests/installed/CMakeLists.txt)独立配置。将上表四个前缀放入 `CMAKE_PREFIX_PATH`，传入 `LLM_SOURCE`、`PLATFORM_SOURCE`、`LOOM_SOURCE` 三个仓库路径、同一 Loom 提交的 `LOOM_AI_TEST_MODULE_BUILD`、隔离的 `LOOM_AI_TEST_RUNTIME` 和 `LOOM_AI_TEST_PACKAGES`。目录应包含入口列出的五个 AI 基础与增强包、桥、五个 P1 包和五个文档测试包。使用 Python 3.9+。构建后运行 `ctest --test-dir <构建目录> --no-tests=error --output-on-failure`。默认使用合成回环回复。设置 `LOOM_AI_TEST_LIVE_VLLM` 和 `LOOM_AI_TEST_PORT` 可追加本机真实统计及导出测试。
+## 在 Loom 2.2.8 上联装
+
+使用 [LLM 安装宿主](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/a55e2ed077e56eb75012886e2fa728efcae9438e/tests/integration/start)和 [Platform 样例](https://github.com/03PIE-Eve/Loom-Platform/tree/3728b4633ae41d1e21f6a61602fc2e0c7f332866/tests/native)。按 LLM 的「固定 2.2.8 联装输入」安装正式 SDK 和契约，准备干净的 Loom 发行检出、Python 3.9+、PowerShell 7.2+ 与新的 `$work`。在 LLM 仓执行准备步骤时，在 `installed_inputs.py` 命令末尾追加 `--additional "$bridge/tests/installed/platform-packages.json"`。保留同源私有库、三角色副本和输入回执。不要在 A 线目录上增删包。
+
+回到桥仓根目录运行下列命令。`$llm` 和 `$platform` 分别是上方两个检出的根目录。`$loom` 是构建测试宿主使用的工作台检出。
+
+~~~powershell
+./tests/installed/verify.ps1 -Work $work -Loom $loom -Platform $platform -LLM $llm
+~~~
+
+默认执行 15 项受控回环测试。[Windows 工作流](.github/workflows/installed-offline.yml)固定五个依赖仓，按同一入口运行。要加入本机真实统计、导出续写和撤下桥后的直接问答，在准备好的新目录首次运行时追加 `-Model qwen35-4b -Port 8000`，共 18 项。仅许可合成文档和本机回环端口。用量终帧和历史库按运行号对账，挂卸测试再次核对原生导出。查看 `inputs.json`、`samples.txt`、`registered.txt` 和 `installed.xml`。
+
+目录备有三角色、九个 AI 包和五个正式平台服务，脚本只编译五个文档样例。统计工作区不安装 Task 和附件插件，导出场景另装 Task 和观测，菜单及脚本再装 Storage。桥、Agent 和 Harness 都从正式包安装。
 
 [设计与撤销规则](docs/decision.md) · [Loom 组合验收](https://github.com/03PIE-Eve/Loom/blob/main/docs/ai-acceptance.md) · [第三方声明](NOTICE.txt)
